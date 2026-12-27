@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 27-12-2026 11:40 IST -->
+<!-- Build: 27-12-2026 11:58 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -1061,7 +1061,7 @@ button.tb-chip:hover { background: rgba(255,255,255,0.28); }
 /*
    small Camera/Gallery button pair for Loyalty Card's photo fields, kept
    used elsewhere in the portal. */
-.nc-ph2col { display: flex; gap: 6px; }
+.nc-ph2col { display: flex; gap: 6px; margin-bottom: 14px; }
 /* "** Conditions Apply" note shown under leave rules, KPI rules, targets and incentives */
 .cond-apply { font-size: 10.5px; font-style: italic; font-weight: 600; color: var(--text3, #777); text-align: right; margin: 4px 2px 8px; letter-spacing: 0.2px; }
 /* One "Upload Image" button per photo: the separate Camera half is hidden; tapping the button
@@ -1072,18 +1072,19 @@ button.tb-chip:hover { background: rgba(255,255,255,0.28); }
 .ga-phbox { border: 1.5px dashed #D4AF37; border-radius: 12px; padding: 7px 8px; text-align: center;
   background: linear-gradient(135deg, #FFFBF2 0%, #F5EEFB 100%); box-shadow: 0 1px 4px rgba(74,14,143,0.08); }
 .ga-phbox .ga-phbtns { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-.ga-phbox .ga-phbtn { position: relative; display: inline-flex; align-items: center; gap: 3px; margin: 0; padding: 4px 10px;
-  border: none; border-radius: 14px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; text-transform: none;
-  color: #fff; background: linear-gradient(135deg, #4A0E8F, #7B2FBE); box-shadow: 0 1px 3px rgba(74,14,143,0.25);
+.ga-phbox .ga-phbtn { position: relative; display: inline-flex; align-items: center; gap: 3px; margin: 0; padding: 5px 13px;
+  border: 1.5px solid #D4AF37; border-radius: 14px; font-size: 15px; font-weight: 600; letter-spacing: 0.2px; text-transform: none;
+  color: #0a1940; background: #F5E6B3;
   cursor: pointer; white-space: nowrap; overflow: hidden; line-height: 1.4; }
-.ga-phbox .ga-phbtn.alt { background: linear-gradient(135deg, #A87A0C, #D4AF37); }
+.ga-phbox .ga-phbtn.alt { background: #F5E6B3; }
 .ga-phbox .ga-phbtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .ga-phbox img { display: none; width: 100%; max-height: 130px; object-fit: contain; border-radius: 8px; margin-bottom: 6px; cursor: zoom-in; }
 .nc-ph-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px dashed var(--gold); border-radius: 6px; padding: 5px 6px; font-size: 10.5px; font-weight: 600; color: var(--text2); cursor: pointer; position: relative; background: var(--card-bg, transparent); }
 .nc-ph-btn input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-/* Same look as the Golden Aura photo buttons, for every Upload Image button in the portal */
-.nc-ph-btn { border: none; border-radius: 14px; padding: 4px 10px; font-size: 10.5px; font-weight: 700; color: #fff;
-  background: linear-gradient(135deg, #A87A0C, #D4AF37); box-shadow: 0 1px 3px rgba(74,14,143,0.25); white-space: nowrap; }
+/* Small Upload Image button: gold outline, soft gold fill, navy text. Same for every Upload Image button in the portal */
+.nc-ph-btn { flex: 0 0 auto; width: auto; border: 1.5px solid #D4AF37; border-radius: 14px; padding: 5px 13px; font-size: 15px; font-weight: 600; color: #0a1940;
+  background: #F5E6B3; white-space: nowrap; }
+.up-img-btn { border: 1.5px solid #D4AF37 !important; background: #F5E6B3 !important; color: #0a1940 !important; border-radius: 14px !important; padding: 5px 13px !important; font-size: 15px !important; font-weight: 600 !important; }
 .form-row label { display: block; font-size: 11px; font-weight: 700; color: var(--text3); text-transform: capitalize; letter-spacing: 1px; margin-bottom: 6px; }
 .form-row select, .form-row input, .form-row textarea {
   width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--r2);
@@ -12908,7 +12909,7 @@ function dsrPhotoPendRender_(items) {
     <thead><tr><th style="${th}">Date</th><th style="${th}">DSR No</th><th style="${th}">Customer</th><th style="${th}">Item</th><th style="${th}">Photo</th><th style="${th}"></th></tr></thead><tbody>
     ${list.map(x => { const k = all.indexOf(x); return `<tr><td style="${td}">${escHtml_(x.date)}</td><td style="${td}font-weight:700;color:#b3261e;">${escHtml_(x.dsrId)}</td><td style="${td}">${escHtml_(properCase(x.customer))}</td>
       <td style="${td}">${escHtml_(properCase(x.item))}${x.tagNo ? '<br><span style="font-size:11px;opacity:.75;">Tag ' + escHtml_(x.tagNo) + '</span>' : ''}</td><td style="${td}color:#b3261e;font-weight:700;">${escHtml_(x.label)}</td>
-      <td style="${td}"><button class="btn-sm" style="background:#b3261e;color:#fff;font-size:11px;white-space:nowrap;" onclick="dsrPhotoPendUpload_(${k})">📷 Upload Image</button></td></tr>`; }).join('')}
+      <td style="${td}"><button class="btn-sm up-img-btn" style="white-space:nowrap;" onclick="dsrPhotoPendUpload_(${k})">📷 Upload Image</button></td></tr>`; }).join('')}
     </tbody></table></div></div>`;
 }
 function dsrPhotoPendUpload_(k) {
@@ -23933,7 +23934,7 @@ function openDsrEditModal(idx, who) {
       <div style="font-size:11px;color:var(--text3);margin-top:3px;">Tag No cannot be changed here. For a wrong tag use Customer Return / Exchange, so Stock stays correct.</div></div>
     <div class="form-row"><label>Photo</label>
       ${it.photo ? `<img src="${dsrPhotoViewUrl(it.photo)}" style="width:70px;height:70px;object-fit:cover;border-radius:6px;border:1.5px solid var(--gold);cursor:zoom-in;margin-bottom:6px;" onclick="window.open('${dsrPhotoViewUrl(it.photo)}','_blank')">` : ''}
-      <label class="btn-sm" style="position:relative;cursor:pointer;display:inline-block;">📷 Upload Image<input type="file" id="dsrEditPhotoFile" accept="image/*" onchange="dsrEditPhotoSelected(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>
+      <label class="btn-sm up-img-btn" style="position:relative;cursor:pointer;display:inline-block;">📷 Upload Image<input type="file" id="dsrEditPhotoFile" accept="image/*" onchange="dsrEditPhotoSelected(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>
       <div id="dsrEditPhotoStatus" style="font-size:11px;color:var(--text3);margin-top:4px;"></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
@@ -28075,7 +28076,7 @@ async function slEditRow(i, pageBox) {
           ${cur ? `<img src="${escHtml(cur)}" alt="" onclick="seEditViewPhoto_(this.src)" style="width:100%;max-height:220px;object-fit:contain;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;background:#fff;">` : '<div style="padding:30px 6px;border:1px dashed var(--border);border-radius:8px;font-size:12px;color:var(--text3);">No photo on file</div>'}</div>
         <div style="text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--text3);margin-bottom:4px;">New Photo</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
-            <label class="btn-sm" style="position:relative;cursor:pointer;">📷 Upload Image<input type="file" accept="image/*" onchange="slEditPhotoChanged(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>
+            <label class="btn-sm up-img-btn" style="position:relative;cursor:pointer;">📷 Upload Image<input type="file" accept="image/*" onchange="slEditPhotoChanged(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>
           </div>
           <img id="slF-prev" alt="" src="" onclick="seEditViewPhoto_(this.src)" style="width:100%;max-height:220px;object-fit:contain;border-radius:8px;margin-top:6px;display:none;cursor:zoom-in;">
           <div id="slF-phTxt" style="font-size:11px;margin-top:4px;color:#7D6E8C;">Leave empty to keep the current photo</div>
@@ -28718,7 +28719,7 @@ function seFormHtml(scope) {
     .se-wrap .se-banner.err{background:#FFF1EF;color:#C0392B;border:1px solid #F3C9C4}
     .se-wrap .se-banner.info{background:#fff;color:var(--purple,#4A0E8F);border:1.5px solid #D4AF37}
     .se-wrap .se-ph2col{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-    .se-wrap .se-ph{display:flex;align-items:center;gap:8px;border:1.5px dashed #D4AF37;border-radius:10px;background:var(--purple-bg,#F5EEFB);color:#6B5A80;padding:12px 14px;cursor:pointer;font-size:12.5px;font-weight:600;position:relative}
+    .se-wrap .se-ph{display:flex;align-items:center;gap:8px;border:1.5px dashed #D4AF37;border-radius:10px;background:var(--purple-bg,#F5EEFB);color:#6B5A80;padding:12px 14px;cursor:pointer;font-size:15px;font-weight:600;position:relative;background:#F5E6B3;border:1.5px solid #D4AF37;color:#0a1940}
     .se-wrap .se-ph input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
     .se-wrap .se-phprev{max-width:100%;max-height:130px;border-radius:8px;margin-top:8px;display:none}
     .se-wrap .se-phprev.show{display:block}
