@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 26-12-2026 21:20 IST -->
+<!-- Build: 27-12-2026 11:20 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -29384,8 +29384,9 @@ async function srvPhotoOpen_(onPick, purpose) {
   if (!document.getElementById('srvPhotoModal')) return;   // closed while loading
   const msg = document.getElementById('srvPhotoMsg');
   if (!res || !res.ok) { msg.textContent = (res && res.error) || 'Could not load photos. Try again.'; return; }
-  if (!res.photos.length) { msg.textContent = 'No unused photos in the last 48 hours.'; return; }
-  msg.textContent = 'Tap a photo to see it large. Photos stay for 48 hours until used.';
+  window.__srvPurposes = res.purposes || [];
+  if (!res.photos.length) { msg.textContent = 'No unused photos.'; return; }
+  msg.textContent = 'Tap a photo to see it large. Photos stay until used.';
   const grid = document.getElementById('srvPhotoGrid');
   res.photos.forEach(p => {
     const tile = document.createElement('div');
@@ -29406,6 +29407,7 @@ function srvPhotoPreview_(p, onPick) {
   ov.innerHTML = '<div class="modal-box" style="max-width:520px;width:96vw;text-align:center;"><div style="font-size:12px;margin-bottom:6px;">' + p.code + ' · ' + srvFmtDT_(p.at) + '</div>'
     + '<div style="max-height:60vh;overflow:auto;border-radius:8px;"><img id="srvPrevImg" alt="" style="max-width:100%;display:block;margin:0 auto;transform-origin:top center;"></div>'
     + '<div style="display:flex;gap:6px;justify-content:center;margin-top:10px;"><button class="btn-sm" id="srvZoomOut">−</button><button class="btn-sm" id="srvZoomReset">Reset</button><button class="btn-sm" id="srvZoomIn">+</button></div>'
+    + '<div style="margin-top:8px;text-align:left;"><label style="font-size:12px;font-weight:700;">Purpose</label><select id="srvPurpSel" style="width:100%;padding:8px;margin-top:4px;"></select></div>'
     + '<div style="display:flex;gap:6px;justify-content:space-between;margin-top:10px;"><button class="btn-sm" id="srvPrevBack">← Back</button><button class="btn-sm btn-primary" id="srvPrevSelect">✔ Select This Photo</button></div></div>';
   document.body.appendChild(ov);
   const img = document.getElementById('srvPrevImg'); img.src = dsrPhotoViewUrl(p.url);
@@ -29414,6 +29416,22 @@ function srvPhotoPreview_(p, onPick) {
   document.getElementById('srvZoomOut').onclick = () => { zoom = Math.max(1, zoom - 0.5); apply(); };
   document.getElementById('srvZoomReset').onclick = () => { zoom = 1; apply(); };
   document.getElementById('srvPrevBack').onclick = () => ov.remove();
+  // Purpose change: same Photo ID, the stored purpose and Photo_Log are updated on the server.
+  const purpSel = document.getElementById('srvPurpSel');
+  const list = (window.__srvPurposes || []).slice().sort((a, b) => (a.label || '').localeCompare(b.label || ''));
+  list.forEach(x => { const o = document.createElement('option'); o.value = x.code; o.textContent = x.label; if (x.code === p.purpose) o.selected = true; purpSel.appendChild(o); });
+  purpSel.onchange = async () => {
+    const who = liveIdentity_(); const prev = p.purpose;
+    purpSel.disabled = true;
+    try {
+      const r = await jsonpReliable({ page: 'photoCodeChangePurposeAPI', code: p.code, purpose: purpSel.value, empId: who.empId, empName: who.empName });
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Could not change purpose.');
+      p.purpose = r.purpose; p.purposeLabel = r.purposeLabel;
+      toast('Purpose changed to ' + r.purposeLabel, 'success');
+    } catch (e) {
+      purpSel.value = prev; toast(e.message || 'Could not change purpose.', 'error');
+    } finally { purpSel.disabled = false; }
+  };
   document.getElementById('srvPrevSelect').onclick = () => { try { onPick(p.code, p.url); } finally { srvPhotoClose_(); } };
 }
 // After a Stock Entry save succeeds, the server photos used in it are marked used (kept, but no longer listed).
