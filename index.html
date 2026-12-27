@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 27-12-2026 12:05 IST -->
+<!-- Build: 27-12-2026 12:50 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -29922,7 +29922,7 @@ function gaPhPick_(who, key, inp) {
   rd.readAsDataURL(f);
 }
 const GA_PH_PURPOSE_ = { aadhaarFront: 'ADF', aadhaarBack: 'ADB', panPhoto: 'PANF', custPhoto: 'CUS', custSig: 'SIG',
-  nomAadhaarFront: 'ADF', nomAadhaarBack: 'ADB', nomPanPhoto: 'PANF', nomPhoto: 'CUS', nomSig: 'SIG' };
+  nomAadhaarFront: 'NADF', nomAadhaarBack: 'NADB', nomPanPhoto: 'NPANF', nomPhoto: 'NCUS', nomSig: 'NSIG' };
 function gaPhServer_(who, key) {
   srvPhotoOpen_((code, url) => gaPhSetUrl_(who, key, url, code), GA_PH_PURPOSE_[key] || 'CUS');
 }
@@ -39324,7 +39324,7 @@ const GA_PHOTO_LABELS_ = [['aadhaarPhoto', '🪪 Aadhaar'], ['panPhoto', '🪪 P
 const GA_EDIT_FIELDS_ = [['custName', 'Customer Name'], ['mobile', 'Mobile'], ['amount', 'Amount'], ['coDoWoSo', 'C/o D/o W/o S/o'], ['street', 'Street'], ['area', 'Area'], ['landmark', 'Landmark'], ['town', 'Town'], ['district', 'District'], ['state', 'State'], ['pin', 'PIN'],
   ['aadhaarNo', 'Aadhaar No'], ['panNo', 'PAN No'], ['accountNo', 'Account No'], ['ifsc', 'IFSC'], ['branch', 'Branch'], ['nomName', 'Nominee Name'], ['nomAddress', 'Nominee Address'], ['nomMobile', 'Nominee Mobile'], ['nomAadhaarNo', 'Nominee Aadhaar No'], ['nomPanNo', 'Nominee PAN No']];
 // Edit form photo slots: [field, part index, label, slot id]. Aadhaar Front / Back are two parts of one field.
-const GA_EP_PURPOSE_ = { aadhaarF: 'ADF', aadhaarB: 'ADB', pan: 'PANF', cust: 'CUS', custSig: 'SIG', nomAadhaarF: 'ADF', nomAadhaarB: 'ADB', nomPan: 'PANF', nom: 'CUS', nomSig: 'SIG' };
+const GA_EP_PURPOSE_ = { aadhaarF: 'ADF', aadhaarB: 'ADB', pan: 'PANF', cust: 'CUS', custSig: 'SIG', nomAadhaarF: 'NADF', nomAadhaarB: 'NADB', nomPan: 'NPANF', nom: 'NCUS', nomSig: 'NSIG' };
 window.__gaEPUrl = window.__gaEPUrl || {};
 function gaEPOpt_(slotKey, kind) {
   const setIt = (url, code) => {
