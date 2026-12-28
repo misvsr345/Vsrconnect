@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 27-12-2026 19:12 IST -->
+<!-- Build: 27-12-2026 19:30 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -7525,6 +7525,50 @@ document.addEventListener('click', (e) => {
 // Entry's own product/counter/size lists. Silently best-effort — never blocks or fails the button if
 // Stock isn't configured, the device is offline, or a particular page was never opened this session
 // (nothing to refresh on screen in that case, the cache itself still gets updated for next time).
+// Prefetch EVERY DSR and Stock dropdown list (products, designs, sizes, counters, tag
+// series) and save it on this device. Runs on login, on app start and when the network comes
+// back, so the lists are already stored locally — next time they show instantly, even with no
+// network. Nothing here touches what the employee has typed.
+async function prefetchDsrStockLists_() {
+  if (!navigator.onLine) return;
+  const jobs = [];
+  jobs.push(_fetchWithTimeout(DSR_GAS_URL + '?action=getData', {}, 25000).then(r => r.json()).then(d => {
+    const p = d && d.products;
+    if (!p) return;
+    try { localStorage.setItem(DSR_PRODUCTS_CACHE_KEY, JSON.stringify({ gold: p.gold||[], silver: p.silver||[], diamond: p.diamond||[], diamondClarity: p.diamondClarity||[], diamondColor: p.diamondColor||[], savedAt: Date.now() })); } catch (e) {}
+    const lists = { gold: p.gold||[], diamond: p.diamond||[], length: p.length||[], bangleSize: p.bangleSize||[], ringSize: p.ringSize||[],
+      diamondClarity: p.diamondClarity||[], diamondColor: p.diamondColor||[], goldFlags: p.goldFlags||{}, diaFlags: p.diaFlags||{},
+      counterDesigns: p.counterDesigns||{}, validTagSeries: p.validTagSeries||[] };
+    try { localStorage.setItem(SE_LS_LISTS, JSON.stringify(lists)); } catch (e) {}
+    ['emp', 'admin'].forEach(scope => {
+      const st = SE_STATE[scope];
+      if (st) {
+        Object.assign(st, lists);
+        try { SE(scope, 'items').querySelectorAll('.se-item').forEach(b => seRefreshItemLists(scope, b)); } catch (e) {}
+      }
+      const ds = DSR_ST[scope];
+      if (ds) {
+        ds.gold = lists.gold; ds.silver = p.silver||[]; ds.diamond = lists.diamond;
+        ds.diamondClarity = lists.diamondClarity; ds.diamondColor = lists.diamondColor;
+        ds.loaded = true;
+        document.querySelectorAll(`#dsrEntryFormBox-${scope} .entry`).forEach(block => {
+          try { dsrfRefreshProducts(scope, block.id.replace(`dsrf-entry-${scope}-`, '')); } catch (e) {}
+        });
+      }
+    });
+  }).catch(() => {}));
+  if (stockIsConfigured()) {
+    jobs.push(_fetchWithTimeout(STOCK_GAS_URL + '?action=meta', {}, 25000).then(r => r.json()).then(m => {
+      if (!m || !m.ok) return;
+      const meta = { counters: m.counters||[], mainHub: m.mainHub||'Main Hub' };
+      try { localStorage.setItem(SE_LS_META, JSON.stringify(meta)); } catch (e) {}
+      ['emp', 'admin'].forEach(scope => { const st = SE_STATE[scope]; if (st) { st.counters = meta.counters; st.mainHub = meta.mainHub; } });
+    }).catch(() => {}));
+  }
+  jobs.push(stockTagCacheRefresh().catch(() => {}));
+  await Promise.all(jobs);
+}
+
 async function refreshOfflineReferenceCaches() {
   if (!navigator.onLine) return;
   const jobs = [stockTagCacheRefresh().catch(() => {})];
@@ -8413,6 +8457,7 @@ async function empLogin() {
         // anything still waiting from whoever used this device before.
         updateConnStatus();
         flushAllOfflineQueues();
+        prefetchDsrStockLists_();
       } else {
         document.getElementById('empLoginErr').style.display = 'block';
         document.getElementById('empLoginErr').textContent = res.error || 'Employee ID or password incorrect';
@@ -8503,6 +8548,7 @@ async function adminLogin() {
         // device from a previous employee's or admin's session.
         updateConnStatus();
         flushAllOfflineQueues();
+        prefetchDsrStockLists_();
       } else {
         document.getElementById('adminLoginErr').style.display = 'block';
         document.getElementById('adminLoginErr').textContent = res.error || 'Invalid credentials';
@@ -13540,7 +13586,7 @@ async function flushAllOfflineQueues() {
     if (__syncProgress) { __syncProgress.done++; seUpdateSyncRing(); }
   }
 }
-window.addEventListener('online', () => { updateConnStatus(); flushAllOfflineQueues(); });
+window.addEventListener('online', () => { updateConnStatus(); flushAllOfflineQueues(); prefetchDsrStockLists_(); });
 window.addEventListener('offline', updateConnStatus);
 
 // queue (flushAllOfflineQueues), so tapping it while nothing was
@@ -38062,6 +38108,7 @@ window.addEventListener('DOMContentLoaded', function () {
     // stay on login page
   }
   flushAllOfflineQueues();
+  prefetchDsrStockLists_();
   syncHeaderHeight();
   initStoreSettings_();
 });
