@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 29-12-2026 20:42 IST -->
+<!-- Build: 29-12-2026 21:31 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -12663,12 +12663,13 @@ async function chatTick_(quick) {
     if (CHAT_LAST_UNREAD_ > was && !CHAT_S_.open && CHAT_UNREAD_POPPED_) { try { toast('💬 New message', 'info'); } catch (e) {} }
     if (CHAT_LAST_UNREAD_ > 0 && !CHAT_UNREAD_POPPED_) {
       CHAT_UNREAD_POPPED_ = true;
-      _queueAutoPopup_(() => chatUnreadPopup_(CHAT_LAST_UNREAD_));
+      _queueAutoPopup_(() => { if ((CHAT_LAST_UNREAD_ || 0) > 0 && !CHAT_S_.open) chatUnreadPopup_(CHAT_LAST_UNREAD_); });
     }
     if (CHAT_S_.open && CHAT_S_.view === 'list') { chatLoadList_(); if (chatIsMis_()) chatRefreshOnline_(); }
   } catch (e) {}
 }
 function chatUnreadPopup_(n) {
+  if (!(n > 0)) return;
   const old = document.getElementById('chatUnreadModal'); if (old) old.remove();
   const d = document.createElement('div');
   d.id = 'chatUnreadModal'; d.className = 'modal-overlay show';
@@ -28877,18 +28878,28 @@ function seRefreshItemLists(scope, b) {
 }
 function seCurrentDesignList(scope) {
   const st = SE_STATE[scope];
+  const allDesigns = () => {
+    const seen = {}, out = [];
+    Object.keys(st.counterDesigns).forEach(c => (st.counterDesigns[c]||[]).forEach(d => { if (!seen[d]) { seen[d]=1; out.push(d); } }));
+    return out;
+  };
   if (seTogVal(SE(scope,'tglFrom')) !== 'Main') {
     const c = SE(scope,'counter').value;
+    // Only this counter's own designs; a counter with none saved shows a clear note instead.
     return c ? (st.counterDesigns[c]||[]) : [];
   }
-  const seen = {}, out = [];
-  Object.keys(st.counterDesigns).forEach(c => (st.counterDesigns[c]||[]).forEach(d => { if (!seen[d]) { seen[d]=1; out.push(d); } }));
-  return out;
+  return allDesigns();
 }
 function seRefreshItemDesign(scope, b) {
   const sel = seK(b,'design'); if (!sel) return;
   const prev = sel.value;
-  sel.innerHTML = seOptList(seCurrentDesignList(scope), true);
+  const list = seCurrentDesignList(scope);
+  const counterPicked = !!SE(scope,'counter').value && seTogVal(SE(scope,'tglFrom')) !== 'Main';
+  if (!list.length && counterPicked) {
+    sel.innerHTML = '<option value="">-- No designs saved for this counter --</option><option value="__other">Other (type manually)</option>';
+  } else {
+    sel.innerHTML = seOptList(list, true);
+  }
   if (prev) sel.value = prev;
   seK(b,'designCustom').classList.toggle('se-hide', sel.value!=='__other');
 }
@@ -29421,6 +29432,7 @@ async function seSave(scope) {
 }
 
 var SE_LS_LISTS = 'vsrPortalStockLists_v1', SE_LS_META = 'vsrPortalStockMeta_v1';
+function hasItemsSafe_(v) { return Array.isArray(v) ? v.length > 0 : false; }
 async function seLoadData(scope) {
   const st = SE_STATE[scope];
   const banner = SE(scope,'loadBanner');
@@ -29447,17 +29459,22 @@ async function seLoadData(scope) {
       stockIsConfigured() ? _fetchWithTimeout(STOCK_GAS_URL+'?action=meta', {}, 25000).then(r=>r.json()) : Promise.resolve(null)
     ]);
     const p = d.products || {};
-    st.gold = p.gold||[]; st.diamond = p.diamond||[];
-    st.length = p.length||[]; st.bangleSize = p.bangleSize||[]; st.ringSize = p.ringSize||[];
-    st.diamondClarity = p.diamondClarity||[]; st.diamondColor = p.diamondColor||[];
-    st.goldFlags = p.goldFlags||{}; st.diaFlags = p.diaFlags||{}; st.counterDesigns = p.counterDesigns||{};
+    // Rule: if the backend sends nothing for a list, keep the saved (existing) data for it. Never blank a list.
+    const hasItems = v => Array.isArray(v) ? v.length > 0 : (v && typeof v === 'object' && Object.keys(v).length > 0);
+    const keepIf = (key, val) => { if (hasItems(val)) st[key] = val; };
+    keepIf('gold', p.gold); keepIf('diamond', p.diamond);
+    keepIf('length', p.length); keepIf('bangleSize', p.bangleSize); keepIf('ringSize', p.ringSize);
+    keepIf('diamondClarity', p.diamondClarity); keepIf('diamondColor', p.diamondColor);
+    keepIf('goldFlags', p.goldFlags); keepIf('diaFlags', p.diaFlags);
+    keepIf('counterDesigns', p.counterDesigns);
     // same source seCheckTag below uses for the live block-while-typing check.
-    st.validTagSeries = p.validTagSeries||[];
+    keepIf('validTagSeries', p.validTagSeries);
     try { localStorage.setItem(SE_LS_LISTS, JSON.stringify({gold:st.gold, diamond:st.diamond, length:st.length, bangleSize:st.bangleSize,
       ringSize:st.ringSize, diamondClarity:st.diamondClarity, diamondColor:st.diamondColor, goldFlags:st.goldFlags, diaFlags:st.diaFlags,
       counterDesigns:st.counterDesigns, validTagSeries:st.validTagSeries})); } catch (e) {}
     if (m && m.ok) {
-      st.counters = m.counters||[]; st.mainHub = m.mainHub||'Main Hub';
+      if (hasItemsSafe_(m.counters)) st.counters = m.counters;
+      st.mainHub = m.mainHub||st.mainHub||'Main Hub';
       const cSel = SE(scope,'counter'); const prevC = cSel.value;
       cSel.innerHTML = '<option value="">-- Select Counter --</option>' + st.counters.map(c=>`<option>${escHtml(c)}</option>`).join('');
       if (prevC) cSel.value = prevC;
