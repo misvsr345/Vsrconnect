@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 31-12-2026 18:40 IST -->
+<!-- Build: 31-12-2026 18:15 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -29647,10 +29647,11 @@ function upImgSheet_(inp) {
       setTimeout(() => { delete inp.dataset.upBypass; if (cam) inp.removeAttribute('capture'); }, 800);
     }
   };
-  // Phones: the file input opens the camera directly. Desktop browsers ignore that, so use the webcam.
+  // Camera: live camera window inside the portal (works in the Android app and in browsers).
+  // The app's own file chooser ignores the camera hint and opens Gallery, so it is only a fallback here.
   document.getElementById('upImgCam').onclick = () => {
-    if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) go(true);
-    else { d.remove(); upWebcam_(inp); }
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { d.remove(); upWebcam_(inp); }
+    else go(true);
   };
   document.getElementById('upImgGal').onclick = () => go(false);
   document.getElementById('upImgId').onclick = () => upIdStep_(d, inp);
