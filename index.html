@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 31-12-2026 18:05 IST -->
+<!-- Build: 31-12-2026 18:40 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -1072,6 +1072,7 @@ button.tb-chip:hover { background: rgba(255,255,255,0.28); }
 .ga-phbox { border: 1.5px dashed #D4AF37; border-radius: 12px; padding: 7px 8px; text-align: center;
   background: linear-gradient(135deg, #FFFBF2 0%, #F5EEFB 100%); box-shadow: 0 1px 4px rgba(74,14,143,0.08); }
 .ga-phbox .ga-phbtns { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.ga-phbox .ga-phbtn:has(> input[capture]) { display: none !important; }
 .ga-phbox .ga-phbtn { position: relative; display: inline-flex; align-items: center; gap: 3px; margin: 0; padding: 4px 10px;
   border: none; border-radius: 14px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; text-transform: none;
   color: #fff; background: linear-gradient(135deg, #4A0E8F, #7B2FBE); box-shadow: 0 1px 3px rgba(74,14,143,0.25);
@@ -29629,10 +29630,15 @@ function upImgSheet_(inp) {
   const old = document.getElementById('upImgSheet'); if (old) old.remove();
   const d = document.createElement('div');
   d.id = 'upImgSheet'; d.className = 'modal-overlay show';
-  d.innerHTML = '<div class="modal-box" style="max-width:280px;text-align:center;"><div class="modal-title" style="margin-bottom:10px;">📷 Upload Image</div>'
-    + '<div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px;"><button class="btn-sm btn-primary" id="upImgCam">📷 Camera</button><button class="btn-sm btn-primary" id="upImgGal">🖼️ Gallery</button></div>'
-    + '<button class="btn-sm" id="upImgCancel">Cancel</button></div>';
+  d.innerHTML = '<div class="modal-box" style="max-width:300px;text-align:center;"><div class="modal-title" style="margin-bottom:10px;">📷 Upload Image</div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">'
+    + '<button class="btn-sm btn-primary" id="upImgCam">📷 Camera</button>'
+    + '<button class="btn-sm btn-primary" id="upImgGal">🖼️ Gallery</button>'
+    + '<button class="btn-sm btn-primary" id="upImgId">🔢 Photo ID</button>'
+    + '<button class="btn-sm btn-primary" id="upImgLive">📡 Live QR</button>'
+    + '</div><button class="btn-sm" id="upImgCancel">Cancel</button></div>';
   document.body.appendChild(d);
+  const close = () => d.remove();
   const go = cam => {
     d.remove();
     if (cam) inp.setAttribute('capture', 'environment'); else inp.removeAttribute('capture');
@@ -29641,10 +29647,85 @@ function upImgSheet_(inp) {
       setTimeout(() => { delete inp.dataset.upBypass; if (cam) inp.removeAttribute('capture'); }, 800);
     }
   };
-  document.getElementById('upImgCam').onclick = () => go(true);
+  // Phones: the file input opens the camera directly. Desktop browsers ignore that, so use the webcam.
+  document.getElementById('upImgCam').onclick = () => {
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) go(true);
+    else { d.remove(); upWebcam_(inp); }
+  };
   document.getElementById('upImgGal').onclick = () => go(false);
-  document.getElementById('upImgCancel').onclick = () => d.remove();
-  d.addEventListener('click', ev => { if (ev.target === d) d.remove(); });
+  document.getElementById('upImgId').onclick = () => upIdStep_(d, inp);
+  document.getElementById('upImgLive').onclick = () => { close(); liveQrOpen(url => upInjectPhoto_(inp, url)); };
+  document.getElementById('upImgCancel').onclick = close;
+  d.addEventListener('click', ev => { if (ev.target === d) close(); });
+}
+// Photo ID step: type the ID from the phone, then the photo goes into this same upload field.
+function upIdStep_(d, inp) {
+  const box = d.querySelector('.modal-box');
+  box.innerHTML = '<div class="modal-title" style="margin-bottom:10px;">🔢 Photo ID</div>'
+    + '<input type="text" id="upIdCode" placeholder="Photo ID from phone" maxlength="20" autocomplete="off" style="width:100%;text-transform:uppercase;margin-bottom:8px;">'
+    + '<div id="upIdMsg" style="font-size:12px;margin-bottom:8px;"></div>'
+    + '<div style="display:flex;gap:8px;justify-content:center;"><button class="btn-sm btn-primary" id="upIdUse">Use Photo ID</button><button class="btn-sm" id="upIdBack">Back</button></div>';
+  const msg = t => { document.getElementById('upIdMsg').textContent = t; };
+  document.getElementById('upIdBack').onclick = () => { d.remove(); upImgSheet_(inp); };
+  document.getElementById('upIdUse').onclick = async () => {
+    const code = (document.getElementById('upIdCode').value || '').trim().toUpperCase();
+    if (!code) { msg('Type the Photo ID first.'); return; }
+    msg('Checking Photo ID…');
+    try {
+      const res = await jsonpReliable({ page: 'photoCodeConsumeAPI', code: code });
+      if (!res || !res.ok) { msg((res && res.error) || 'Photo ID not valid.'); return; }
+      d.remove();
+      upInjectPhoto_(inp, res.url);
+    } catch (e) { msg('Could not check Photo ID. Try again.'); }
+  };
+}
+// Desktop Camera: live webcam preview, Take Photo, then OK saves it into the field or Retake.
+async function upWebcam_(inp) {
+  let stream = null;
+  const d = document.createElement('div');
+  d.id = 'upCamModal'; d.className = 'modal-overlay show';
+  d.innerHTML = '<div class="modal-box" style="max-width:380px;text-align:center;"><div class="modal-title" style="margin-bottom:8px;">📷 Camera</div>'
+    + '<div id="upCamView"><video id="upCamVid" autoplay playsinline muted style="width:100%;border-radius:8px;background:#000;"></video></div>'
+    + '<canvas id="upCamCv" style="display:none;"></canvas>'
+    + '<div id="upCamMsg" style="font-size:12px;margin:6px 0;"></div>'
+    + '<div id="upCamBtns" style="display:flex;gap:8px;justify-content:center;margin-top:8px;"><button class="btn-sm btn-primary" id="upCamTake">📸 Take Photo</button><button class="btn-sm" id="upCamCancel">Cancel</button></div></div>';
+  document.body.appendChild(d);
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const close = () => { stop(); d.remove(); };
+  document.getElementById('upCamCancel').onclick = close;
+  d.addEventListener('click', ev => { if (ev.target === d) close(); });
+  const vid = document.getElementById('upCamVid');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    vid.srcObject = stream;
+  } catch (e) {
+    document.getElementById('upCamMsg').textContent = 'Camera not available. Check camera permission, or use Gallery.';
+    document.getElementById('upCamTake').disabled = true;
+    return;
+  }
+  document.getElementById('upCamTake').onclick = () => {
+    const cv = document.getElementById('upCamCv');
+    cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+    cv.getContext('2d').drawImage(vid, 0, 0);
+    const still = cv.toDataURL('image/jpeg', 0.9);
+    stop();
+    document.getElementById('upCamView').innerHTML = '<img src="' + still + '" alt="" style="width:100%;border-radius:8px;">';
+    document.getElementById('upCamBtns').innerHTML = '<button class="btn-sm btn-primary" id="upCamOk">✔ OK</button><button class="btn-sm" id="upCamRetake">Retake</button>';
+    document.getElementById('upCamOk').onclick = () => { d.remove(); upInjectPhoto_(inp, still); };
+    document.getElementById('upCamRetake').onclick = () => { d.remove(); upWebcam_(inp); };
+  };
+}
+// Puts a photo (from Photo ID or Live QR) into the same upload field, then runs the page's own
+// change handler, so Save works exactly as it does for a picked file.
+async function upInjectPhoto_(inp, url) {
+  try {
+    const blob = await (await fetch(url)).blob();
+    const ext = ((blob.type || 'image/jpeg').split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+    const file = new File([blob], 'photo.' + ext, { type: blob.type || 'image/jpeg' });
+    const dt = new DataTransfer(); dt.items.add(file);
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  } catch (e) { toast('Could not load this photo. Try Camera or Gallery.', 'error'); }
 }
 document.addEventListener('click', function (e) {
   let inp = null;
@@ -29675,7 +29756,7 @@ function gaPhSlot_(who, key, label) {
       <img id="${id}-img" alt="" onclick="seEditViewPhoto_(this.src)">
       <div class="ga-phbtns">
         <label class="ga-phbtn">📷 Camera<input type="file" accept="image/*" capture="environment" onchange="gaPhPick_('${who}','${key}',this)"></label>
-        <label class="ga-phbtn alt">🖼️ Upload Image<input type="file" accept="image/*" data-direct="1" onchange="gaPhPick_('${who}','${key}',this)"></label>
+        <label class="ga-phbtn alt">📷 Upload Image<input type="file" accept="image/*" onchange="gaPhPick_('${who}','${key}',this)"></label>
       </div>
       <a href="#" id="${id}-rm" style="display:none;color:var(--red);font-size:10.5px;font-weight:700;margin-top:4px;" onclick="gaPhRemove_('${who}','${key}');return false;">✕ Remove</a>
     </div></div>`;
