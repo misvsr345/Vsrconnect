@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 29-12-2026 21:52 IST -->
+<!-- Build: 31-12-2026 18:05 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -28749,14 +28749,11 @@ function seItemHtml(n) {
           <div class="se-ph2col" style="display:none;">
             <div class="se-ph" data-role="phPick" style="cursor:pointer;"><span>📷</span><span>Upload Image</span></div>
           </div>
-          <div data-role="phChoose" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-            <button type="button" class="btn-sm" data-role="chCam">📷 Camera</button>
-            <button type="button" class="btn-sm" data-role="chGal">🖼 Gallery</button>
-            <button type="button" class="btn-sm" data-role="chId">🔢 Photo ID</button>
-            <button type="button" class="btn-sm" data-role="chLive">📡 Live QR</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn-sm" data-role="phUp">📷 Upload Image</button>
           </div>
-          <input type="file" accept="image/*" capture="environment" data-role="fileCam" style="display:none;">
-          <input type="file" accept="image/*" data-role="fileGal" style="display:none;">
+          <input type="file" accept="image/*" capture="environment" data-role="fileCam" data-direct="1" style="display:none;">
+          <input type="file" accept="image/*" data-role="fileGal" data-direct="1" style="display:none;">
           <div data-role="idRow" class="se-hide" style="display:flex;gap:6px;margin-top:8px;">
             <input type="text" data-role="photoCode" placeholder="Photo ID from phone" maxlength="20" autocomplete="off" style="flex:1;text-transform:uppercase;">
             <button type="button" class="btn-sm" data-role="photoCodeBtn">Use Photo ID</button>
@@ -28829,18 +28826,37 @@ function seWireItem(scope, b) {
   seR(b,'fileCam').addEventListener('change', ev => seLoadPhoto(b, ev.target));
   seR(b,'fileGal').addEventListener('change', ev => seLoadPhoto(b, ev.target));
   seR(b,'phRemove').addEventListener('click', e => { e.preventDefault(); seRemovePhoto(b); });
-  // Upload Image -> chooser: Camera / Gallery / Photo ID
-  seR(b,'phPick').addEventListener('click', () => seR(b,'phChoose').classList.toggle('se-hide'));
-  seR(b,'chCam').addEventListener('click', () => seR(b,'fileCam').click());
-  seR(b,'chGal').addEventListener('click', () => seR(b,'fileGal').click());
-  seR(b,'chId').addEventListener('click', () => { seR(b,'idRow').classList.remove('se-hide'); seR(b,'photoCode').focus(); });
-  seR(b,'chLive').addEventListener('click', () => liveQrOpen(url => {
-    b._photo = url;
-    seR(b,'phTxt').textContent = 'Photo received from phone (Live QR)';
-    const pv = seR(b,'prev'); pv.src = dsrPhotoViewUrl(url); pv.classList.add('show');
-    seR(b,'phRemove').style.display = 'inline-block';
-  }));
+  // One Upload Image button -> chooser: Camera / Gallery / Photo ID / Live QR
+  seR(b,'phUp').addEventListener('click', () => seUpChooser_(b));
   seR(b,'photoCodeBtn').addEventListener('click', () => sePhotoCodeUse(b));
+}
+function seUpChooser_(b) {
+  const old = document.getElementById('seUpSheet'); if (old) old.remove();
+  const d = document.createElement('div');
+  d.id = 'seUpSheet'; d.className = 'modal-overlay show';
+  d.innerHTML = '<div class="modal-box" style="max-width:300px;text-align:center;"><div class="modal-title" style="margin-bottom:10px;">📷 Upload Image</div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">'
+    + '<button class="btn-sm btn-primary" data-act="cam">📷 Camera</button>'
+    + '<button class="btn-sm btn-primary" data-act="gal">🖼️ Gallery</button>'
+    + '<button class="btn-sm btn-primary" data-act="id">🔢 Photo ID</button>'
+    + '<button class="btn-sm btn-primary" data-act="live">📡 Live QR</button>'
+    + '</div><button class="btn-sm" data-act="cancel">Cancel</button></div>';
+  document.body.appendChild(d);
+  d.addEventListener('click', ev => {
+    if (ev.target === d) { d.remove(); return; }
+    const btn = ev.target.closest('[data-act]'); if (!btn) return;
+    const a = btn.dataset.act;
+    d.remove();
+    if (a === 'cam') seR(b,'fileCam').click();
+    else if (a === 'gal') seR(b,'fileGal').click();
+    else if (a === 'id') { seR(b,'idRow').classList.remove('se-hide'); seR(b,'photoCode').focus(); }
+    else if (a === 'live') liveQrOpen(url => {
+      b._photo = url;
+      seR(b,'phTxt').textContent = 'Photo received from phone (Live QR)';
+      const pv = seR(b,'prev'); pv.src = dsrPhotoViewUrl(url); pv.classList.add('show');
+      seR(b,'phRemove').style.display = 'inline-block';
+    });
+  });
 }
 function seSetTagMsg(b, cls, txt) { const m = seR(b,'tagMsg'); m.className = 'se-msg ' + cls; m.textContent = txt; }
 
