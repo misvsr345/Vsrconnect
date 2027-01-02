@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 02-01-2027 18:40 IST -->
+<!-- Build: 02-01-2027 19:36 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -3914,6 +3914,7 @@ div[style*="display: flex"] > .btn-primary:not([style*="flex"]):not([style*="wid
           <div class="quick-actions-grid">
             <div class="quick-action-btn" onclick="openThemePickerModal()"><span class="quick-action-icon">🎨</span><div class="quick-action-label">Theme</div><div class="quick-action-sub">Pick a color theme</div></div>
             <div class="quick-action-btn" onclick="showSettingsSection('storedata')"><span class="quick-action-icon">🏪</span><div class="quick-action-label">Store Data</div><div class="quick-action-sub">Logo, background, name, address, contact</div></div>
+            <div class="quick-action-btn" onclick="showSettingsSection('notif')"><span class="quick-action-icon">🔔</span><div class="quick-action-label">Notifications</div><div class="quick-action-sub">Push, popup and flash for each alert</div></div>
             <div class="quick-action-btn" onclick="showSettingsSection('autologout')"><span class="quick-action-icon">⏱️</span><div class="quick-action-label">Auto-Logout Timer</div><div class="quick-action-sub">Idle timeout — every login</div></div>
             <div class="quick-action-btn" onclick="pwOpen_()"><span class="quick-action-icon">🔑</span><div class="quick-action-label">Password <span id="pwrBadge" style="display:none;background:#dc2626;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:4px;"></span></div><div class="quick-action-sub">Change password, forgot-password requests</div></div>
             <div class="quick-action-btn mt-mis-tile" style="display:none;" onclick="mtPageEnter_('mis')"><span class="quick-action-icon">🛠️</span><div class="quick-action-label">MIS Tools</div><div class="quick-action-sub">Access, alerts, limits, connections</div></div>
@@ -3990,6 +3991,19 @@ div[style*="display: flex"] > .btn-primary:not([style*="flex"]):not([style*="wid
               <div id="empAlertSendMsg" style="font-size:11px;color:var(--text3);margin-top:6px;"></div>
               <div id="empAlertActiveList" style="margin-top:12px;"></div>
             </div>
+        </div>
+
+        <!-- NOTIFICATIONS sub-view (MIS only). One dropdown per alert type; each change
+             is saved straight away through notifConfigAPI (PortalBackend.gs). -->
+        <div id="settingsNotifView" style="display:none;">
+          <button class="btn-secondary" style="width:auto;padding:7px 16px;margin-bottom:14px;" onclick="showSettingsSection('home')">← Back to Settings</button>
+          <div class="card">
+            <div class="card-title">🔔 Notifications</div>
+            <p style="font-size:11.5px;color:var(--text3);margin-bottom:10px;">Choose how each alert reaches the phone. Changes save as soon as you pick an option. Off stops that alert.</p>
+            <p style="font-size:11px;color:var(--text3);margin-bottom:10px;">For now every option except Off sends a phone notification. The popup and flash behaviour comes in the next step.</p>
+            <div id="notifCfgList"><div class="loading"><span class="spinner"></span>Loading...</div></div>
+            <div id="notifCfgStatus" style="font-size:11px;margin-top:8px;color:var(--text3);"></div>
+          </div>
         </div>
 
         <!--
@@ -16444,12 +16458,13 @@ async function loadSettingsPage() {
 // to Settings" buttons already do, before it ever falls through to the main Home.
 window.__settingsSubView = 'home';
 function showSettingsSection(which) {
-  if ((which === 'access' || which === 'alert') && !frqIsMis_()) { toast('MIS login only', 'error'); return; }
+  if ((which === 'access' || which === 'alert' || which === 'notif') && !frqIsMis_()) { toast('MIS login only', 'error'); return; }
   window.__settingsSubView = which;
   const views = {
     home: 'settingsHomeView',
     access: 'settingsAccessView',
     alert: 'settingsAlertView',
+    notif: 'settingsNotifView',
     storedata: 'settingsStoreDataView',
     autologout: 'settingsAutoLogoutView'
   };
@@ -16461,11 +16476,77 @@ function showSettingsSection(which) {
     switchSettingsTab('emp');
   } else if (which === 'alert') {
     try { empAlertEmpListEnsure_(); empAlertTargetModeToggle_(); } catch (e) {}
+  } else if (which === 'notif') {
+    notifCfgLoad_();
   } else if (which === 'storedata') {
     prefillStoreDetailsForm_();
   } else if (which === 'autologout') {
     const sel = document.getElementById('idleTimeoutSelect');
     if (sel) sel.value = String(Math.round(IDLE_TIMEOUT_MS / 60000));
+  }
+}
+
+// ══════════════════════════════════════
+// SETTINGS → NOTIFICATIONS (MIS only). Reads and saves the mode of each
+// alert type through notifConfigAPI in PortalBackend.gs. Modes:
+// push+popup, push, flash, off. Labels are shown in alphabetical order.
+// ══════════════════════════════════════
+const NOTIF_MODE_LABELS_ = {
+  'flash': 'Flash only',
+  'off': 'Off',
+  'push+popup': 'Push + Popup',
+  'push': 'Push only'
+};
+const NOTIF_MODE_ORDER_ = ['flash', 'off', 'push+popup', 'push'];
+
+// Builds one row: alert label on the left, mode dropdown on the right.
+function notifCfgRow_(it) {
+  const opts = NOTIF_MODE_ORDER_.map(m =>
+    '<option value="' + m + '"' + (m === it.mode ? ' selected' : '') + '>' + NOTIF_MODE_LABELS_[m] + '</option>'
+  ).join('');
+  return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border,#eee);">' +
+    '<div style="flex:1;font-size:12.5px;font-weight:600;">' + escHtml(it.label || it.key) + '</div>' +
+    '<select class="uniform-select" data-key="' + escHtml(it.key) + '" style="width:auto;min-width:130px;padding:6px 8px;font-size:12px;" onchange="notifCfgSet_(this)">' +
+    opts + '</select></div>';
+}
+
+// Loads the current mode of every alert type (MIS login only).
+async function notifCfgLoad_() {
+  const list = document.getElementById('notifCfgList');
+  const status = document.getElementById('notifCfgStatus');
+  if (!list) return;
+  if (!frqIsMis_()) { list.innerHTML = ''; return; }
+  list.innerHTML = '<div class="loading"><span class="spinner"></span>Loading...</div>';
+  if (status) status.textContent = '';
+  try {
+    const r = await jsonpReliable(Object.assign({ page: 'notifConfigAPI', mode: 'get' }, pwrCaller_()));
+    if (!r || !r.ok) throw new Error((r && r.error) || 'Could not load');
+    const items = r.items || [];
+    list.innerHTML = items.length
+      ? items.map(notifCfgRow_).join('')
+      : '<div style="font-size:12px;color:var(--text3);">No alert types found.</div>';
+  } catch (e) {
+    list.innerHTML = '<div style="font-size:12px;color:var(--red);">Could not load notification settings. Please try again.</div>';
+  }
+}
+
+// Saves one alert type's mode when its dropdown changes. On failure the list
+// is reloaded so the dropdown shows the mode that is actually saved.
+async function notifCfgSet_(sel) {
+  const key = sel.getAttribute('data-key') || '';
+  const val = sel.value || '';
+  const status = document.getElementById('notifCfgStatus');
+  sel.disabled = true;
+  try {
+    const r = await jsonpReliable(Object.assign({ page: 'notifConfigAPI', mode: 'set', key: key, value: val }, pwrCaller_()));
+    if (!r || !r.ok) throw new Error((r && r.error) || 'Could not save');
+    if (status) status.textContent = 'Saved.';
+    toast('✅ Saved', 'success');
+  } catch (e) {
+    toast('Could not save. Please try again.', 'error');
+    notifCfgLoad_();
+  } finally {
+    sel.disabled = false;
   }
 }
 
