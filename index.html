@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Build: 31-12-2026 18:16 IST -->
+<!-- Build: 02-01-2027 18:40 IST -->
 <html lang="en-GB">
 <head>
 <meta charset="UTF-8">
@@ -8371,6 +8371,7 @@ async function empLogin() {
         // elsewhere with the same ID overwrites it server-side, and the periodic check below
         // (checkSessionLoop_) is what notices that and logs THIS device out.
         state.sessionToken = res.sessionToken || '';
+        pushRegisterDevice_('emp');
         state.pwdFp = res.pwdFp || ''; state.loginDay = ymdLocal_(); lastPwdVerifyAt_ = Date.now();
         resetIdleTimer();
         saveSession();
@@ -8462,6 +8463,7 @@ async function adminLogin() {
         // v-add (request — same one-active-
         // session mechanism as empLogin above, for Admin/MIS logins too.
         state.sessionToken = res.sessionToken || '';
+        pushRegisterDevice_('admin');
         state.pwdFp = res.pwdFp || ''; state.loginDay = ymdLocal_(); lastPwdVerifyAt_ = Date.now();
         resetIdleTimer();
         saveSession();
@@ -8572,7 +8574,32 @@ setInterval(function () {
     if (!loggedIn && document.querySelector('.modal-overlay.show:not(#forgotPwdModal), .loy-img-modal.open, #newEntryPopupStack > *')) closeAllPopups_();
   } catch (x) {}
 }, 700);
+async function pushRegisterDevice_(who) {
+  try {
+    if (!window.VSRPush) return;            // plain browser: nothing to do
+    const token = VSRPush.getToken();
+    if (!token) return;                     // token not received yet
+    const empNo = who === 'emp' ? state.empId : state.adminEmail;
+    const deviceType = VSRPush.getDeviceType() || 'own';
+    await jsonpReliableLive_({
+      page: 'pushRegisterAPI',
+      empNo: empNo || '',
+      token: token,
+      deviceType: deviceType
+    });
+  } catch (e) { /* never block login */ }
+}
+
+function pushRemoveDevice_() {
+  try {
+    if (!window.VSRPush) return;
+    const token = VSRPush.getToken();
+    if (token) jsonpReliableLive_({ page: 'pushRemoveAPI', token: token }).catch(() => {});
+    VSRPush.clearToken();
+  } catch (e) { /* never block logout */ }
+}
 function logout(who, reason) {
+  pushRemoveDevice_();
   try { SCI_.blocked = false; SCI_.items = []; SCI_.loginDue = false; const ov = document.getElementById('sciBlockOv'); if (ov) ov.remove(); sciGateHide_(); } catch (eSci) {}
   closeAllPopups_();
   try { chatLogout_(); } catch (eCh) {}
